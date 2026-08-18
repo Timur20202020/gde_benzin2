@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Где бензин? Абхазия</title>
+
+    <!-- Telegram Mini App -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <!-- Leaflet -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+
+        #map {
+            width: 100%;
+            height: 70vh;
+        }
+
+        .panel {
+            padding: 15px;
+            background: white;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 8px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #locationButton {
+            background: #0088cc;
+            color: white;
+        }
+
+        #confirmButton {
+            background: #22a447;
+            color: white;
+        }
+
+        #coordinates {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #555;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="panel">
+
+    <div class="title">
+        ⛽ Где бензин? Абхазия
+    </div>
+
+    <div>
+        Выберите своё местоположение
+    </div>
+
+</div>
+
+
+<div id="map"></div>
+
+
+<div class="panel">
+
+    <button id="locationButton">
+        📍 Определить меня
+    </button>
+
+    <button id="confirmButton">
+        ✅ Выбрать эту точку
+    </button>
+
+    <div id="coordinates">
+        Точка ещё не выбрана
+    </div>
+
+</div>
+
+
+<script>
+
+    const tg = window.Telegram.WebApp;
+
+    tg.ready();
+    tg.expand();
+
+
+    /*
+     * Координаты центра Абхазии
+     */
+    const abkhaziaCenter = [
+        43.0015,
+        41.0234
+    ];
+
+
+    /*
+     * Создаём карту
+     */
+    const map = L.map("map").setView(
+        abkhaziaCenter,
+        9
+    );
+
+
+    /*
+     * Подключаем OpenStreetMap
+     */
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap"
+        }
+    ).addTo(map);
+
+
+    /*
+     * Наш маркер
+     */
+    let marker = null;
+
+
+    /*
+     * Координаты выбранной точки
+     */
+    let selectedLatitude = null;
+    let selectedLongitude = null;
+
+
+    /*
+     * Функция установки точки
+     */
+    function setPoint(latitude, longitude) {
+
+        selectedLatitude = latitude;
+        selectedLongitude = longitude;
+
+
+        /*
+         * Если маркер уже существует —
+         * перемещаем его
+         */
+        if (marker) {
+
+            marker.setLatLng([
+                latitude,
+                longitude
+            ]);
+
+        } else {
+
+            marker = L.marker([
+                latitude,
+                longitude
+            ]).addTo(map);
+
+        }
+
+
+        /*
+         * Показываем координаты
+         */
+        document
+            .getElementById("coordinates")
+            .innerText =
+                "📍 " +
+                latitude.toFixed(6) +
+                ", " +
+                longitude.toFixed(6);
+    }
+
+
+    /*
+     * Клик по карте
+     */
+    map.on(
+        "click",
+        function(event) {
+
+            setPoint(
+                event.latlng.lat,
+                event.latlng.lng
+            );
+
+        }
+    );
+
+
+    /*
+     * Кнопка GPS
+     */
+    document
+        .getElementById("locationButton")
+        .addEventListener(
+            "click",
+            function() {
+
+                if (!navigator.geolocation) {
+
+                    alert(
+                        "Геолокация не поддерживается"
+                    );
+
+                    return;
+                }
+
+
+                navigator.geolocation.getCurrentPosition(
+
+                    function(position) {
+
+                        const latitude =
+                            position.coords.latitude;
+
+                        const longitude =
+                            position.coords.longitude;
+
+
+                        setPoint(
+                            latitude,
+                            longitude
+                        );
+
+
+                        map.setView(
+                            [
+                                latitude,
+                                longitude
+                            ],
+                            15
+                        );
+
+                    },
+
+                    function(error) {
+
+                        alert(
+                            "Не удалось определить GPS.\n\n"
+                            + "Можно выбрать точку вручную "
+                            + "на карте."
+                        );
+
+                    }
+                );
+
+            }
+        );
+
+
+    /*
+     * Подтверждение выбранной точки
+     */
+document
+    .getElementById("confirmButton")
+    .addEventListener(
+        "click",
+        function() {
+
+            if (
+                selectedLatitude === null ||
+                selectedLongitude === null
+            ) {
+
+                alert(
+                    "Сначала выберите точку на карте."
+                );
+
+                return;
+            }
+
+            const data = {
+                latitude: selectedLatitude,
+                longitude: selectedLongitude
+            };
+
+            tg.sendData(
+                JSON.stringify(data)
+            );
+
+            tg.close();
+        }
+    );
+
+</script>
+
+</body>
+</html>
